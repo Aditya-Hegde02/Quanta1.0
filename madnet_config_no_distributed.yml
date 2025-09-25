@@ -1,0 +1,118 @@
+# MADNet Configuration with Distributed Training Disabled
+name: MADNet_JiLin189
+model_type: VideoRecurrentModel
+scale: 4
+num_gpu: 1
+manual_seed: 0
+
+# Explicitly disable distributed training
+dist: false
+find_unused_parameters: false
+auto_resume: false
+
+# Distributed parameters (unused when dist=false)
+dist_params:
+  backend: nccl
+  port: 29500
+
+# Dataset configuration with safe defaults
+datasets:
+  train:
+    name: REDS
+    type: REDSRecurrentDataset
+    dataroot_gt: /content/drive/MyDrive/MADNet-main/MADNet-main/datasets/train/GT
+    dataroot_lq: /content/drive/MyDrive/MADNet-main/MADNet-main/datasets/train/LR4x
+    meta_info_file: /content/drive/MyDrive/MADNet-main/MADNet-main/meta_info_GT.txt
+    val_partition: REDS4
+    test_mode: false
+    io_backend:
+      type: disk
+    num_frame: 15
+    gt_size: 256
+    interval_list: [1]
+    random_reverse: false
+    use_hflip: true
+    use_rot: true
+    num_worker_per_gpu: 0  # Disable multiprocessing to avoid issues
+    batch_size_per_gpu: 1  # Start with batch size 1 to avoid memory issues
+    dataset_enlarge_ratio: 1  # Reduce from 200 to avoid empty dataset issues
+    prefetch_mode: null
+    phase: train
+
+  val:
+    name: REDS4
+    type: VideoRecurrentTestDataset
+    dataroot_gt: /content/drive/MyDrive/MADNet-main/MADNet-main/datasets/eval/GT
+    dataroot_lq: /content/drive/MyDrive/MADNet-main/MADNet-main/datasets/eval/LR4x
+    cache_data: false  # Disable caching to reduce memory usage
+    io_backend:
+      type: disk
+    num_frame: -1
+    phase: val
+
+# Network configuration
+network_g:
+  type: IconVSR
+  num_feat: 64
+  num_block: 30
+  keyframe_stride: 5
+  temporal_padding: 2
+  spynet_path: /content/drive/MyDrive/MADNet-main/MADNet-main/spynet_sintel_final-3d2a1287.pth
+  edvr_path: null
+
+# Path configuration
+path:
+  pretrain_network_g: null
+  strict_load_g: true
+  resume_state: null
+  experiments_root: /content/drive/MyDrive/MADNet-main/MADNet-main/experiments/MADNet_JiLin189
+  models: /content/drive/MyDrive/MADNet-main/MADNet-main/experiments/MADNet_JiLin189/models
+  training_states: /content/drive/MyDrive/MADNet-main/MADNet-main/experiments/MADNet_JiLin189/training_states
+  log: /content/drive/MyDrive/MADNet-main/MADNet-main/experiments/MADNet_JiLin189
+  visualization: /content/drive/MyDrive/MADNet-main/MADNet-main/experiments/MADNet_JiLin189/visualization
+
+# Training configuration
+train:
+  ema_decay: 0.999
+  optim_g:
+    type: Adam
+    lr: 0.0002
+    weight_decay: 0
+    betas: [0.9, 0.99]
+  scheduler:
+    type: CosineAnnealingRestartLR
+    periods: [200000]
+    restart_weights: [1]
+    eta_min: 1e-07
+  total_iter: 200000
+  warmup_iter: -1
+  fix_flow: 5000
+  flow_lr_mul: 0.125
+  pixel_opt:
+    type: CharbonnierLoss
+    loss_weight: 1.0
+    reduction: mean
+
+# Validation configuration
+val:
+  val_freq: 5000.0
+  save_img: false
+  metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 0
+      test_y_channel: false
+
+# Logger configuration
+logger:
+  print_freq: 100
+  save_checkpoint_freq: 5000.0
+  use_tb_logger: true
+  wandb:
+    project: null
+    resume_id: null
+
+# Runtime settings
+is_train: true
+rank: 0
+world_size: 1
